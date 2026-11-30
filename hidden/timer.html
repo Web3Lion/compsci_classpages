@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<!-- © 2026 Robert Reasey, South Fayette School District. Licensed CC BY-NC 4.0 (attribution required, no commercial use). See LICENSE.md. -->
+<html lang="en">
+<head>
+<script>(function(){try{var t=localStorage.getItem('course-theme')||'dark';document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
+<script src="../site.js?v=40.4.0"></script>
+<meta charset="UTF-8">
+<link rel="icon" type="image/png" href="../assets/logo/icon-site-64.png?v=40.4.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Countdown Timer</title>
+<link href="../assets/fonts/fonts.css?v=40.4.0" rel="stylesheet">
+<style>
+:root{--bg:#0b0d1a;--panel:#141833;--panel2:#1b2045;--border:#2c3366;--border3:#454e8f;--text:#dfe3ff;--bright:#ffffff;--muted:#b3b9e6;--dim:#8a91c4;
+  --go:#2ee59d;--warn:#ffd23f;--hot:#ff8a3d;--red:#ff4d6d;--pop:#7b5cff;--sky:#36c5ff;--ring:var(--go);}
+:root[data-theme="light"]{--bg:#f3f1ff;--panel:#ffffff;--panel2:#f0edff;--border:#d6d1f5;--border3:#aaa2e0;--text:#24204a;--bright:#120e33;--muted:#4a4578;--dim:#615c90;
+  --go:#0f9e66;--warn:#a87a00;--hot:#c4500b;--red:#c8173a;--pop:#5b3be0;--sky:#0a7fb3;}
+*{box-sizing:border-box;}
+body{margin:0;min-height:100vh;background:var(--bg);font-family:'Inter',sans-serif;color:var(--text);overflow-x:hidden;transition:background-color .25s;}
+a{color:var(--sky);text-decoration:none;} a:hover{color:var(--pop);}
+.mono{font-family:'JetBrains Mono',monospace;}
+.bung{font-family:'Bungee','Bricolage Grotesque',sans-serif;}
+.themebtn{position:fixed;top:14px;right:14px;z-index:10000;font-family:'JetBrains Mono',monospace;font-size:12px;letter-spacing:1px;padding:8px 14px;border-radius:999px;border:1px solid var(--border3);background:var(--panel);color:var(--sky);cursor:pointer;}
+#bgfx{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;}
+#bgfx span{position:absolute;border-radius:50%;filter:blur(60px);opacity:.28;}
+:root[data-theme="light"] #bgfx span{opacity:.18;}
+.wrap{position:relative;z-index:1;max-width:1180px;margin:0 auto;padding:58px 20px 50px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:22px;align-items:start;}
+.card{background:var(--panel);border:2px solid var(--border);border-radius:22px;padding:22px;}
+.lbl{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:800;letter-spacing:2px;color:var(--dim);margin:0 0 10px;}
+.stage{display:flex;flex-direction:column;align-items:center;gap:16px;text-align:center;}
+.ringbox{position:relative;width:100%;max-width:560px;aspect-ratio:1;container-type:inline-size;}
+.ringbox svg{width:100%;height:100%;transform:rotate(-90deg);}
+.ringbox .mid{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;}
+#clock{font-size:clamp(36px,17cqw,150px);line-height:1;color:var(--bright);letter-spacing:2px;font-variant-numeric:tabular-nums;}
+#clock.long{font-size:clamp(28px,12cqw,110px);}
+#state{font-size:14px;font-weight:800;letter-spacing:3px;color:var(--ring);}
+.bits{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;font-size:14px;color:var(--muted);}
+.bits b{color:var(--bright);}
+.btns{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+.btn{font-family:'Bungee','Bricolage Grotesque',sans-serif;font-size:18px;letter-spacing:1px;padding:14px 26px;min-height:56px;border-radius:16px;border:none;cursor:pointer;color:#0b0d1a;background:var(--go);box-shadow:0 6px 0 rgba(0,0,0,.35);transition:transform .06s;}
+.btn:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.35);}
+.btn.alt{background:var(--panel2);color:var(--bright);border:2px solid var(--border3);}
+.btn.warnb{background:var(--warn);}
+.btn:focus-visible,.chip:focus-visible,.wbox:focus-within{outline:3px solid var(--sky);outline-offset:2px;}
+:root[data-theme="light"] .btn{color:#fff;} :root[data-theme="light"] .btn.alt{color:var(--bright);} :root[data-theme="light"] .btn.warnb{color:#fff;}
+.chips{display:flex;gap:8px;flex-wrap:wrap;}
+.chip{font-family:'JetBrains Mono',monospace;font-weight:800;font-size:15px;min-height:46px;padding:10px 14px;border-radius:12px;border:2px solid var(--border3);background:var(--panel2);color:var(--bright);cursor:pointer;}
+.chip[aria-pressed="true"]{background:var(--pop);border-color:var(--pop);color:#fff;}
+.setrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;}
+.setrow input{width:84px;min-height:46px;font-family:'JetBrains Mono',monospace;font-size:20px;font-weight:800;text-align:center;border-radius:12px;border:2px solid var(--border3);background:var(--bg);color:var(--bright);}
+.wlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;}
+.wbox{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 12px;border-radius:12px;border:2px solid var(--border);background:var(--panel2);cursor:pointer;font-weight:700;color:var(--bright);}
+.wbox input{width:20px;height:20px;accent-color:var(--pop);flex:none;}
+.wbox .x{margin-left:auto;background:none;border:none;color:var(--dim);font-size:18px;cursor:pointer;min-width:32px;min-height:32px;}
+.tog{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700;color:var(--bright);cursor:pointer;}
+.tog input{width:20px;height:20px;accent-color:var(--pop);}
+.fact{font-size:15px;line-height:1.55;color:var(--muted);text-wrap:pretty;margin:0;}
+#banner{position:fixed;left:0;right:0;top:38%;z-index:9000;display:none;justify-content:center;pointer-events:none;}
+#banner div{font-family:'Bungee','Bricolage Grotesque',sans-serif;font-size:clamp(40px,8vw,104px);line-height:1.05;text-align:center;padding:22px 40px;border-radius:26px;color:#0b0d1a;background:var(--warn);box-shadow:0 20px 60px rgba(0,0,0,.45);}
+#flash{position:fixed;inset:0;z-index:8999;pointer-events:none;border:0 solid var(--warn);display:none;}
+body.done #clock{color:var(--red);}
+@keyframes bIn{0%{transform:scale(.3) rotate(-8deg);opacity:0}60%{transform:scale(1.08) rotate(2deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+@keyframes flashA{0%,100%{border-width:0}30%{border-width:22px}}
+@keyframes beat{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@keyframes floaty{0%,100%{transform:translate(0,0)}50%{transform:translate(40px,-30px)}}
+body.full .side{display:none;} body.full .wrap{grid-template-columns:1fr;} body.full .ringbox{width:min(80vh,92vw);max-width:none;}
+@media(max-width:860px){.wrap{grid-template-columns:1fr;padding-top:56px;}}
+</style>
+</head>
+<body>
+<button id="themeToggle" class="themebtn" onclick="__toggleTheme()">LIGHT</button>
+<div id="bgfx" class="siteDecor" aria-hidden="true"></div>
+<canvas id="bgCanvas" class="siteDecor" aria-hidden="true" style="position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;"></canvas>
+<div id="flash" aria-hidden="true"></div>
+<div id="banner" role="alert" aria-live="assertive"><div id="bannerTxt"></div></div>
+
+<main class="wrap" id="main">
+  <section class="card stage" aria-label="Timer">
+    <div style="display:flex;justify-content:space-between;align-items:center;width:100%;gap:10px;flex-wrap:wrap;">
+      <a class="mono" href="index.html" style="font-size:13px;font-weight:700;">&larr; hidden</a>
+      <input id="title" aria-label="Timer label" value="Work time!" maxlength="40" style="flex:1;min-width:160px;max-width:420px;text-align:center;font-family:'Bungee','Bricolage Grotesque',sans-serif;font-size:22px;background:transparent;border:none;border-bottom:2px dashed var(--border3);color:var(--bright);padding:6px;">
+      <button class="chip" id="fullBtn" type="button" title="Full screen (F)">&#x26F6; FULL</button>
+    </div>
+    <div class="ringbox" id="ringbox">
+      <svg viewBox="0 0 200 200" aria-hidden="true">
+        <circle cx="100" cy="100" r="88" fill="none" stroke="var(--border)" stroke-width="14"></circle>
+        <circle id="arc" cx="100" cy="100" r="88" fill="none" stroke="var(--ring)" stroke-width="14" stroke-linecap="round" stroke-dasharray="552.92" stroke-dashoffset="0"></circle>
+        <g id="ticks"></g>
+      </svg>
+      <div class="mid">
+        <div id="state" class="mono">READY</div>
+        <div id="clock" class="bung" role="timer" aria-live="off">05:00</div>
+        <div class="bits mono" id="bits"></div>
+      </div>
+    </div>
+    <div class="btns">
+      <button class="btn" id="goBtn" type="button">START</button>
+      <button class="btn alt" id="resetBtn" type="button">RESET</button>
+      <button class="btn alt" id="plusBtn" type="button">+1 MIN</button>
+    </div>
+    <div class="mono" style="font-size:12px;color:var(--dim);">Space = start / pause &middot; R = reset &middot; F = full screen</div>
+  </section>
+
+  <aside class="side" style="display:flex;flex-direction:column;gap:18px;">
+    <section class="card">
+      <h2 class="lbl">SET THE TIME</h2>
+      <div class="chips" id="presets"></div>
+      <div class="setrow">
+        <input id="mm" type="number" min="0" max="180" value="5" aria-label="Minutes"><b class="bung" style="font-size:22px;">:</b><input id="ss" type="number" min="0" max="59" value="0" aria-label="Seconds">
+        <button class="chip" id="setBtn" type="button">SET</button>
+      </div>
+    </section>
+    <section class="card">
+      <h2 class="lbl">WARNINGS</h2>
+      <div class="wlist" id="wlist"></div>
+      <div class="setrow">
+        <span style="font-weight:700;">Add a warning at</span>
+        <input id="wm" type="number" min="0" max="180" value="3" aria-label="Warning minutes"><b class="bung">:</b><input id="ws" type="number" min="0" max="59" value="0" aria-label="Warning seconds">
+        <button class="chip" id="wAdd" type="button">+ ADD</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:2px;margin-top:12px;">
+        <label class="tog"><input type="checkbox" id="optBeep" checked> Final 5-second beeps</label>
+        <label class="tog"><input type="checkbox" id="optSound" checked> Sound effects</label>
+        <label class="tog"><input type="checkbox" id="optVoice"> Spoken warnings</label>
+        <label class="tog" style="flex-wrap:wrap;">Volume <input type="range" id="vol" min="0" max="100" value="70" style="flex:1;min-width:120px;accent-color:var(--pop);"></label>
+      </div>
+    </section>
+    <section class="card">
+      <h2 class="lbl">BYTE-SIZED FACT</h2>
+      <p class="fact" id="fact"></p>
+    </section>
+  </aside>
+</main>
+
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var KEY = "hidden-timer";
+  var RM = function(){ return window.SITE_REDUCED_MOTION && window.SITE_REDUCED_MOTION(); };
+  var DEF_W = [[600,false],[300,true],[120,true],[60,true],[30,true],[10,true]];
+  var cfg = { total: 300, title: "Work time!", warns: DEF_W.map(function(w){ return { s: w[0], on: w[1] }; }), beep: true, sound: true, voice: false, vol: 70 };
+  try { var sv = JSON.parse(localStorage.getItem(KEY) || "null"); if (sv) for (var k in sv) cfg[k] = sv[k]; } catch(e){}
+  function store(){ try { localStorage.setItem(KEY, JSON.stringify(cfg)); } catch(e){} }
+
+  var total = cfg.total, left = total, endAt = 0, running = false, fired = {}, lastSec = null, done = false;
+  var C = 2 * Math.PI * 88;
+
+  function fmt(s){ s = Math.max(0, Math.ceil(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2,"0") : String(m).padStart(2,"0")) + ":" + String(x).padStart(2,"0"); }
+  function words(s){ var m = Math.floor(s / 60), x = s % 60; return (m ? m + (m === 1 ? " minute" : " minutes") : "") + (m && x ? " " : "") + (x ? x + (x === 1 ? " second" : " seconds") : ""); }
+  function short(s){ var m = Math.floor(s / 60), x = s % 60; return m && !x ? m + " MIN" : !m ? x + " SEC" : m + ":" + String(x).padStart(2,"0"); }
+
+  /* ---- audio (Web Audio, no files) ---- */
+  var AC = null;
+  function ac(){ if (!AC) { try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} } if (AC && AC.state === "suspended") AC.resume(); return AC; }
+  function tone(f, d, when, type, g){
+    var a = ac(); if (!a || !cfg.sound) return;
+    var o = a.createOscillator(), v = a.createGain(), t = a.currentTime + (when || 0), vol = (cfg.vol / 100) * (g || .25);
+    o.type = type || "square"; o.frequency.setValueAtTime(f, t);
+    v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(Math.max(vol, .0002), t + .01); v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(v); v.connect(a.destination); o.start(t); o.stop(t + d + .02);
+  }
+  function chime(){ [660, 880, 1100].forEach(function(f, i){ tone(f, .22, i * .13, "triangle", .35); }); }
+  function alarm(){ for (var i = 0; i < 3; i++) { tone(880, .16, i * .5, "square", .3); tone(660, .16, i * .5 + .2, "square", .3); } [523, 659, 784, 1047].forEach(function(f, i){ tone(f, .5, 1.6 + i * .16, "triangle", .35); }); }
+  function say(t){ if (!cfg.voice || !window.speechSynthesis) return; try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(t); u.volume = cfg.vol / 100; u.rate = 1.05; speechSynthesis.speak(u); } catch(e){} }
+
+  /* ---- visuals ---- */
+  var bt = null;
+  function banner(txt, col){
+    var b = $("banner"), d = $("bannerTxt"), f = $("flash");
+    d.textContent = txt; d.style.background = col; b.style.display = "flex";
+    f.style.borderColor = col;
+    if (!RM()) { d.style.animation = "none"; void d.offsetWidth; d.style.animation = "bIn .5s ease-out"; f.style.display = "block"; f.style.animation = "none"; void f.offsetWidth; f.style.animation = "flashA .6s ease-in-out 3"; }
+    if (window.__bgBurst) window.__bgBurst(col);
+    clearTimeout(bt); bt = setTimeout(function(){ b.style.display = "none"; f.style.display = "none"; }, txt === "TIME'S UP!" ? 6000 : 3200);
+  }
+  function ringColor(){
+    var r = left;
+    var c = done ? "var(--red)" : r <= 10 ? "var(--red)" : r <= 30 ? "var(--hot)" : r <= 120 ? "var(--warn)" : "var(--go)";
+    document.documentElement.style.setProperty("--ring", c);
+  }
+  function drawTicks(){
+    var g = $("ticks"), h = "";
+    cfg.warns.forEach(function(w){ if (!w.on || w.s >= total) return; var a = (w.s / total) * 2 * Math.PI; var x = 100 + 88 * Math.cos(a), y = 100 + 88 * Math.sin(a);
+      h += '<circle cx="' + x.toFixed(2) + '" cy="' + y.toFixed(2) + '" r="5" fill="var(--bg)" stroke="var(--warn)" stroke-width="3"></circle>'; });
+    g.innerHTML = h;
+  }
+  function render(){
+    var s = Math.max(0, Math.ceil(left));
+    $("clock").textContent = fmt(left); $("clock").classList.toggle("long", Math.ceil(left) >= 3600);
+    $("arc").setAttribute("stroke-dashoffset", (C * (1 - (total ? Math.max(0, left) / total : 0))).toFixed(2));
+    $("bits").innerHTML = '<span>BIN <b>' + s.toString(2) + '</b></span><span>HEX <b>0x' + s.toString(16).toUpperCase() + '</b></span>';
+    $("state").textContent = done ? "TIME'S UP" : running ? (s <= 10 ? "FINAL SECONDS" : "COUNTING DOWN") : left < total ? "PAUSED" : "READY";
+    $("goBtn").textContent = running ? "PAUSE" : left < total && !done ? "RESUME" : "START";
+    $("goBtn").className = running ? "btn warnb" : "btn";
+    document.body.classList.toggle("done", done);
+    $("clock").style.animation = running && s <= 10 && s > 0 && !RM() ? "beat 1s ease-in-out infinite" : "none";
+    ringColor();
+    document.title = (running || left < total ? fmt(left) + " · " : "") + "Countdown Timer";
+  }
+
+  /* ---- engine ---- */
+  function loop(){
+    if (!running) return;
+    var prev = left; left = (endAt - Date.now()) / 1000;
+    var s = Math.ceil(left);
+    cfg.warns.forEach(function(w){
+      if (!w.on || w.s >= total || fired[w.s]) return;
+      if (prev > w.s && left <= w.s) { fired[w.s] = 1; var col = w.s <= 10 ? "var(--red)" : w.s <= 30 ? "var(--hot)" : "var(--warn)";
+        banner(short(w.s) + (w.s >= 60 ? " WARNING" : " LEFT!"), col); chime(); say(words(w.s) + " left"); }
+    });
+    if (cfg.beep && s !== lastSec && s <= 5 && s >= 1) tone(s === 1 ? 1320 : 990, .12, 0, "square", .3);
+    lastSec = s;
+    if (left <= 0) { left = 0; running = false; done = true; banner("TIME'S UP!", "var(--red)"); alarm(); say("Time is up!"); render(); return; }
+    render();
+    requestAnimationFrame(loop);
+  }
+  function start(){ ac(); if (done) reset(); if (left <= 0) return; endAt = Date.now() + left * 1000; running = true; lastSec = Math.ceil(left);
+    tone(523, .1, 0, "triangle", .3); tone(784, .14, .1, "triangle", .3); render(); requestAnimationFrame(loop); }
+  function pause(){ running = false; left = (endAt - Date.now()) / 1000; render(); }
+  function reset(){ running = false; done = false; left = total; fired = {}; lastSec = null; $("banner").style.display = "none"; render(); }
+  function setTotal(s){ s = Math.max(1, Math.min(10800, Math.round(s))); total = s; cfg.total = s; store(); reset(); drawTicks(); paintPresets(); }
+  setInterval(function(){ if (running && document.hidden) loop(); }, 500);   // keeps time + warnings while the tab is in the background
+
+  /* ---- controls ---- */
+  var PRE = [60, 120, 180, 300, 600, 900, 1200, 1800];
+  function paintPresets(){
+    $("presets").innerHTML = PRE.map(function(s){ return '<button type="button" class="chip" data-s="' + s + '" aria-pressed="' + (s === total) + '">' + (s / 60) + ' MIN</button>'; }).join("");
+    $("mm").value = Math.floor(total / 60); $("ss").value = total % 60;
+  }
+  function paintWarns(){
+    cfg.warns.sort(function(a, b){ return b.s - a.s; });
+    $("wlist").innerHTML = cfg.warns.map(function(w, i){ var def = DEF_W.some(function(d){ return d[0] === w.s; });
+      return '<label class="wbox"><input type="checkbox" data-i="' + i + '"' + (w.on ? " checked" : "") + '> ' + short(w.s) + (def ? "" : '<button type="button" class="x" data-del="' + i + '" aria-label="Remove ' + short(w.s) + ' warning">&times;</button>') + '</label>'; }).join("");
+    drawTicks();
+  }
+  $("presets").onclick = function(e){ var b = e.target.closest("[data-s]"); if (b) setTotal(+b.getAttribute("data-s")); };
+  $("setBtn").onclick = function(){ setTotal((+$("mm").value || 0) * 60 + (+$("ss").value || 0)); };
+  $("wlist").onchange = function(e){ var i = e.target.getAttribute("data-i"); if (i == null) return; cfg.warns[+i].on = e.target.checked; store(); drawTicks(); };
+  $("wlist").onclick = function(e){ var b = e.target.closest("[data-del]"); if (!b) return; e.preventDefault(); cfg.warns.splice(+b.getAttribute("data-del"), 1); store(); paintWarns(); };
+  $("wAdd").onclick = function(){ var s = (+$("wm").value || 0) * 60 + (+$("ws").value || 0); if (s < 1) return;
+    var w = cfg.warns.filter(function(x){ return x.s === s; })[0]; if (w) w.on = true; else cfg.warns.push({ s: s, on: true }); store(); paintWarns(); };
+  $("goBtn").onclick = function(){ running ? pause() : start(); };
+  $("resetBtn").onclick = reset;
+  $("plusBtn").onclick = function(){ if (done) { done = false; left = 60; total = Math.max(total, 60); } else { left += 60; if (left > total) total = left; } if (running) endAt += 60000; fired = {}; cfg.warns.forEach(function(w){ if (w.s >= left) fired[w.s] = 1; }); drawTicks(); render(); };
+  ["optBeep","optSound","optVoice"].forEach(function(id){ var k = { optBeep:"beep", optSound:"sound", optVoice:"voice" }[id]; $(id).checked = !!cfg[k]; $(id).onchange = function(){ cfg[k] = this.checked; store(); if (k === "voice" && this.checked) say("Voice on"); }; });
+  $("vol").value = cfg.vol; $("vol").oninput = function(){ cfg.vol = +this.value; store(); }; $("vol").onchange = function(){ tone(880, .12, 0, "triangle", .35); };
+  $("title").value = cfg.title; $("title").oninput = function(){ cfg.title = this.value; store(); };
+  function full(){ document.body.classList.toggle("full"); try { if (document.body.classList.contains("full")) { if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen(); } else if (document.fullscreenElement) document.exitFullscreen(); } catch(e){} }
+  $("fullBtn").onclick = full;
+  document.addEventListener("fullscreenchange", function(){ if (!document.fullscreenElement) document.body.classList.remove("full"); });
+  document.addEventListener("keydown", function(e){
+    if (/INPUT|TEXTAREA|SELECT|BUTTON/.test((e.target || {}).tagName || "") && e.key !== "Escape") return;
+    if (e.key === " ") { e.preventDefault(); running ? pause() : start(); }
+    else if (e.key === "r" || e.key === "R") reset();
+    else if (e.key === "f" || e.key === "F") full();
+  });
+
+  /* ---- facts + background ---- */
+  var FACTS = [
+    "The binary under the clock is the seconds left. Every time the last bit flips from 1 to 0, an even number of seconds remain.",
+    "5 minutes is 300 seconds. In binary that's 100101100, which takes 9 bits.",
+    "One hex digit stands for exactly 4 bits. 0xFF = 1111 1111 = 255.",
+    "Computers measure time by counting seconds since January 1, 1970. That count is called Unix time.",
+    "A 32-bit signed Unix clock runs out on January 19, 2038. That's the Year 2038 problem.",
+    "A computer's clock chip ticks using a tiny quartz crystal that vibrates 32,768 times a second. That's 2 to the 15th power.",
+    "Your timer runs on the browser's clock, so it stays accurate even if the tab is in the background.",
+    "Brute-forcing a 4-digit PIN takes at most 10,000 guesses. At one guess a second, that's under 3 hours.",
+    "Each extra character in a password multiplies the guesses an attacker needs. Length beats complexity.",
+    "The sounds you hear are made live by the browser's Web Audio API. No sound files are downloaded."
+  ];
+  var fi = Math.floor(Math.random() * FACTS.length);
+  function fact(){ $("fact").textContent = FACTS[fi % FACTS.length]; fi++; }
+  fact(); setInterval(fact, 20000);
+  if (!RM()) { var cols = ["var(--pop)","var(--sky)","var(--go)","var(--hot)"], h = "";
+    cols.forEach(function(c, i){ var sz = 260 + i * 60; h += '<span style="width:' + sz + 'px;height:' + sz + 'px;background:' + c + ';left:' + [5,70,15,60][i] + '%;top:' + [8,10,62,58][i] + '%;animation:floaty ' + (14 + i * 4) + 's ease-in-out infinite;"></span>'; });
+    $("bgfx").innerHTML = h; }
+
+  /* ---- animated background: drifting bits + hex, rising bubbles, confetti bursts on warnings ---- */
+  (function(){
+    var cv = $("bgCanvas"), x = cv.getContext && cv.getContext("2d");
+    if (!x || RM()) { cv.style.display = "none"; return; }
+    var W = 0, H = 0, DPR = Math.min(2, window.devicePixelRatio || 1), P = [], B = [], CF = [];
+    function cssv(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim() || "#7b5cff"; }
+    function pal(){ return [cssv("--pop"), cssv("--sky"), cssv("--go"), cssv("--warn"), cssv("--hot")]; }
+    var PAL = pal();
+    new MutationObserver(function(){ PAL = pal(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    function size(){ W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR; x.setTransform(DPR, 0, 0, DPR, 0, 0); }
+    size(); addEventListener("resize", size);
+    var GL = ["0","1","0","1","0x","FF","A","B","C","1010","0110","{ }","</>",";"];
+    function glyph(y){ return { x: Math.random() * W, y: y == null ? Math.random() * H : y, v: .25 + Math.random() * .6, s: 12 + Math.random() * 22, t: GL[Math.floor(Math.random() * GL.length)], c: Math.floor(Math.random() * 5), a: .10 + Math.random() * .22, w: Math.random() * 6.28 }; }
+    function bub(y){ return { x: Math.random() * W, y: y == null ? Math.random() * H : y, r: 4 + Math.random() * 16, v: .3 + Math.random() * .7, c: Math.floor(Math.random() * 5), w: Math.random() * 6.28 }; }
+    var NG = Math.round(Math.min(70, W * H / 22000)), NB = Math.round(NG / 2.5);
+    for (var i = 0; i < NG; i++) P.push(glyph());
+    for (i = 0; i < NB; i++) B.push(bub());
+    window.__bgBurst = function(col){
+      var c = col.indexOf("var(") === 0 ? cssv(col.slice(4, -1)) : col;
+      for (var k = 0; k < 90; k++) { var a = Math.random() * 6.28, sp = 3 + Math.random() * 9;
+        CF.push({ x: W / 2, y: H * .42, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 4, r: Math.random() * 6.28, vr: (Math.random() - .5) * .4, s: 6 + Math.random() * 8, life: 1, c: Math.random() < .5 ? c : PAL[k % 5] }); }
+    };
+    function speed(){ if (!running) return done ? 1.6 : .5; var s = left; return s <= 10 ? 3.2 : s <= 30 ? 2 : s <= 120 ? 1.4 : 1; }
+    function frame(){
+      requestAnimationFrame(frame);
+      if (document.hidden) return;
+      var sp = speed(), t = performance.now() / 1000;
+      x.clearRect(0, 0, W, H);
+      x.textAlign = "center"; x.textBaseline = "middle";
+      P.forEach(function(p){
+        p.y -= p.v * sp; p.x += Math.sin(t * .8 + p.w) * .3;
+        if (p.y < -30) { var n = glyph(H + 30); for (var k in n) p[k] = n[k]; }
+        x.globalAlpha = p.a; x.fillStyle = PAL[p.c];
+        x.font = "800 " + p.s + "px 'JetBrains Mono', monospace"; x.fillText(p.t, p.x, p.y);
+      });
+      B.forEach(function(b){
+        b.y -= b.v * sp; b.x += Math.sin(t + b.w) * .5;
+        if (b.y < -40) { var n = bub(H + 40); for (var k in n) b[k] = n[k]; }
+        x.globalAlpha = .16; x.strokeStyle = PAL[b.c]; x.lineWidth = 2;
+        x.beginPath(); x.arc(b.x, b.y, b.r, 0, 6.28); x.stroke();
+      });
+      for (var j = CF.length - 1; j >= 0; j--) { var c = CF[j];
+        c.vy += .22; c.vx *= .985; c.x += c.vx; c.y += c.vy; c.r += c.vr; c.life -= .008;
+        if (c.life <= 0 || c.y > H + 20) { CF.splice(j, 1); continue; }
+        x.globalAlpha = Math.min(1, c.life * 1.4); x.fillStyle = c.c;
+        x.save(); x.translate(c.x, c.y); x.rotate(c.r); x.fillRect(-c.s / 2, -c.s / 4, c.s, c.s / 2); x.restore(); }
+      x.globalAlpha = 1;
+    }
+    requestAnimationFrame(frame);
+  })();
+
+  paintPresets(); paintWarns(); render();
+})();
+</script>
+<script>(function(){var K='course-theme',r=document.documentElement,b=document.getElementById('themeToggle');function lbl(){if(b)b.textContent=r.getAttribute('data-theme')==='light'?'◐ DARK':'◑ LIGHT';}window.__toggleTheme=function(){var t=r.getAttribute('data-theme')==='light'?'dark':'light';r.setAttribute('data-theme',t);try{localStorage.setItem(K,t);}catch(e){}lbl();};lbl();})();</script>
+</body>
+</html>
