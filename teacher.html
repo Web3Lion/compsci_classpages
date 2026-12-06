@@ -446,7 +446,7 @@ function syncManifest(course){
   rpc("ctf_t_sync_manifest",{p_course:course,p_manifest:man}).catch(function(){ MANIFEST_SENT[course]=0; });
 }
 async function loadDetail(){
-  WEEKXP=null;
+  WEEKXP=null; FCK=null;
   MCLEARS=null;CRATE=null;CRATEMSG="";ROSTER=[];FLAGS=[];CHEATS=[];SUMMARY=null;FSTATS=[];ATTEND=null;GROUPS=[];GSEL={};GFILTER="all";PIONEERS=[];VOCAB=[];EXPECTED=[];VSESS=[];STAND=[];CAPS=[];GRANTS=[];HRUNS=[];ATTEMPTS=[];RITEMS=[];RSEL={};
   syncManifest(CUR.course);
   try{
@@ -533,6 +533,7 @@ function renderMain(){
   else if(TAB==="gates") h+=gatesView();
   else if(TAB==="flagstats") h+=flagStatsView();
   else if(TAB==="flags") h+=flagsView();
+  else if(TAB==="fcheck") h+=fcheckView();
   else if(TAB==="ultimate") h+=ultimateView();
   else if(TAB==="vocab") h+=vocabView();
   else if(TAB==="quizzes") h+=vqView();
@@ -568,7 +569,7 @@ function openPracticeGuide(){
 var TGROUPS=[
   ["overview","Overview",[["summary","Summary"],["spread","Distributions"],["weekxp","Weekly XP"],["attend","Login Report"]]],
   ["students","Students",[["roster","Roster"],["squads","Squads"],["enroll","Enrollment"],["pgrids","Progress Grids"]]],
-  ["ctf","CTF",[["flagstats","Flag Analytics"],["flags","Flag Captures"],["ultimate","Ultimate Flags"],["objectives","Objectives"],["gates","Locks, Guide &amp; Duels"]]],
+  ["ctf","CTF",[["flagstats","Flag Analytics"],["flags","Flag Captures"],["fcheck","Flag Checklist"],["ultimate","Ultimate Flags"],["objectives","Objectives"],["gates","Locks, Guide &amp; Duels"]]],
   ["vocab","Vocab",[["vocab","Vocab Lab"],["quizzes","Assigned Quizzes"]]],
   ["xp","XP &amp; Rewards",[["rewards","Send Rewards"],["xplog","XP Log"]]],
   ["settings","Settings",[["settings","Settings"]]]
@@ -578,7 +579,7 @@ var LASTTAB={}, INTEG=0;
 var NAV=[
   ["OVERVIEW",[["Summary","summary"],["Distributions","spread"],["Login report","attend"],["Day 0 responses",null,"openWarmupReview()"]]],
   ["STUDENTS",[["Roster","roster"],["Squads","squads"],["Enrollment","enroll"]]],
-  ["PROGRESS",[["Flag analytics","flagstats"],["Flag captures","flags"],["Ultimate flags","ultimate"],["Progress grids","pgrids"],["Objectives","objectives"]]],
+  ["PROGRESS",[["Flag analytics","flagstats"],["Flag captures","flags"],["Flag checklist","fcheck"],["Ultimate flags","ultimate"],["Progress grids","pgrids"],["Objectives","objectives"]]],
   ["VOCAB",[["Vocab lab","vocab"],["Assigned quizzes","quizzes"]]],
   ["XP & REWARDS",[["XP log","xplog"],["Weekly XP","weekxp"],["Send rewards","rewards"],["Snapshot week",null,"snapshotWeek()"],["Certificates",null,"openCerts()"]]],
   ["CLASS SETUP",[["Locks, guide & duels","gates"],["Answer key",null,"openAnswerKey()"],["Settings","settings"]]]
@@ -678,7 +679,7 @@ function launchMenus(){
 }
 document.addEventListener("click",function(e){ document.querySelectorAll("details.tmenu[open]").forEach(function(d){ if(!d.contains(e.target)) d.removeAttribute("open"); }); });
 document.addEventListener("keydown",function(e){ if(e.key==="Escape") document.querySelectorAll("details.tmenu[open]").forEach(function(d){ d.removeAttribute("open"); }); });
-function setTab(t){ LASTTAB[tabGroup(t)[0]]=t; TAB=t; if(t==="weekxp"&&!WEEKXP) loadWeekXp(); renderMain(); }
+function setTab(t){ LASTTAB[tabGroup(t)[0]]=t; TAB=t; if(t==="weekxp"&&!WEEKXP) loadWeekXp(); if(t==="fcheck"&&!FCK) loadFlagChecklist(); renderMain(); }
 function copyCode(){ navigator.clipboard&&navigator.clipboard.writeText(CUR.code); }
 
 /* ----- class summary ----- */
@@ -2048,6 +2049,193 @@ function wxpRows(){
     return v*WXP_DIR || a.g.localeCompare(b.g);
   });
   return {weeks:weeks,rows:rows};
+}
+/* ----- flag checklist (41.0) -----
+   Student x flag grid for a window: last N days or since a date. Built from
+   attempt_events (every submission) + flag_events (captures) by
+   ctf_t_flag_checklist in supabase/flag-checklist.sql. Click a mark for that
+   student's full attempt history on the flag (openFlag). */
+var FCK=null, FCK_MODE="days", FCK_DAYS=7, FCK_DATE="", FCK_MOD="all", FCK_ALL=false, FCK_LV=false, FCK_SORT="student";
+function fckYmd(d){ var p=function(n){ return (n<10?"0":"")+n; }; return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
+function fckSince(){
+  if(FCK_MODE==="date"&&/^\d{4}-\d{2}-\d{2}$/.test(FCK_DATE)){ var p=FCK_DATE.split("-"); return new Date(+p[0],+p[1]-1,+p[2]); }
+  return new Date(Date.now()-Math.max(1,Number(FCK_DAYS)||7)*864e5);
+}
+async function loadFlagChecklist(){
+  if(!CUR) return; var cid=CUR.id, since=fckSince();
+  FCK={loading:true}; if(TAB==="fcheck") renderMain();
+  try{
+    var r=await rpc("ctf_t_flag_checklist",{p_class:cid,p_since:since.toISOString()});
+    if(!CUR||CUR.id!==cid) return;
+    FCK=Array.isArray(r)?{rows:r,since:since}:(r&&r.error?{error:r.error}:{rows:[],since:since});
+  }catch(e){
+    if(!CUR||CUR.id!==cid) return;
+    FCK={error:/function|not find|schema cache/i.test((e&&e.message)||"")?"missing_rpc":((e&&e.message)||"failed")};
+  }
+  if(TAB==="fcheck") renderMain();
+}
+function fckSetMode(m){ FCK_MODE=m; if(m==="date"&&!FCK_DATE) FCK_DATE=fckYmd(new Date(Date.now()-7*864e5)); loadFlagChecklist(); }
+function fckSetDays(v){ var n=Math.round(Number(v)); if(!(n>=1)) return; FCK_DAYS=Math.min(n,365); FCK_MODE="days"; loadFlagChecklist(); }
+function fckSetDate(v){ if(!/^\d{4}-\d{2}-\d{2}$/.test(v||"")) return; FCK_DATE=v; FCK_MODE="date"; loadFlagChecklist(); }
+function fckSet(k,v){ if(k==="mod") FCK_MOD=v; else if(k==="all") FCK_ALL=!!v; else if(k==="lv") FCK_LV=!!v; else if(k==="sort") FCK_SORT=v; renderMain(); }
+/* columns straight from the course config, same key rules as flagsOf/syncManifest */
+function fckChals(){
+  var chals=(((window.COURSE_CONFIG||{})[CUR.course]||{}).ctf||{}).challenges||[], VD=["Easy","Medium","Hard"];
+  return chals.filter(function(c){ return c&&c.id; }).map(function(c){
+    var keys=c.type==="vocab"?[0,1,2].map(function(i){ return {k:c.id+"#"+i,lv:VD[i]}; })
+      :(c.levels&&c.type!=="phish")?c.levels.map(function(l,i){ return {k:c.id+"#"+i,lv:(l&&l.difficulty)||VD[i]||("L"+(i+1))}; })
+      :[{k:c.id,lv:""}];
+    return {id:c.id,title:c.title||c.id,module:c.module,keys:keys};
+  });
+}
+/* state of one key for one student: cap (captured in range), old (captured before range),
+   try (submitted in range, not captured), "" (nothing) */
+function fckState(r,since){
+  if(!r) return "";
+  var capIn=r.captured_at&&new Date(r.captured_at)>=since;
+  if(capIn) return "cap";
+  if(r.captured_at) return "old";
+  return (r.tries||0)>0?"try":"";
+}
+function fckData(){
+  var since=FCK.since, by={};
+  (FCK.rows||[]).forEach(function(r){ (by[r.student_id]=by[r.student_id]||{})[r.flag_key]=r; });
+  var chals=fckChals().filter(function(c){ return FCK_MOD==="all"||String(c.module)===String(FCK_MOD); });
+  /* columns: one per challenge, or one per level */
+  var cols=[];
+  chals.forEach(function(c){
+    if(FCK_LV) c.keys.forEach(function(k){ cols.push({title:c.title,module:c.module,lv:k.lv,keys:[k]}); });
+    else cols.push({title:c.title,module:c.module,lv:"",keys:c.keys});
+  });
+  var studs=(ROSTER||[]);
+  cols.forEach(function(col){
+    var tried=0, capd=0;
+    studs.forEach(function(s){
+      var any=false, all=true;
+      col.keys.forEach(function(k){ var st=fckState((by[s.id]||{})[k.k],since); if(st==="cap"||st==="try") any=true; if(st!=="cap"&&st!=="old") all=false; });
+      if(any) tried++;
+      if(any&&all) capd++;
+    });
+    col.tried=tried; col.capd=capd;
+  });
+  if(!FCK_ALL) cols=cols.filter(function(c){ return c.tried>0; });
+  var rows=studs.map(function(s){
+    var m=by[s.id]||{}, t=0, c=0, o=0;
+    cols.forEach(function(col){ col.keys.forEach(function(k){ var st=fckState(m[k.k],since); if(st==="cap"){ t++; c++; } else if(st==="try"){ t++; o++; } }); });
+    return {s:s,m:m,tried:t,capd:c,open:o,g:wxpGoogle(s)};
+  });
+  rows.sort(function(a,b){
+    if(FCK_SORT==="most") return (b.tried-a.tried)||a.g.localeCompare(b.g);
+    if(FCK_SORT==="least") return (a.tried-b.tried)||a.g.localeCompare(b.g);
+    if(FCK_SORT==="hacker") return String(a.s.handle||"").localeCompare(String(b.s.handle||""),undefined,{sensitivity:"base"});
+    return a.g.localeCompare(b.g,undefined,{sensitivity:"base"});
+  });
+  return {cols:cols,rows:rows,since:since};
+}
+function fckMark(st,label,sid,key,r,tip){
+  var base='display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 3px;border-radius:4px;font:700 10px \'JetBrains Mono\',monospace;line-height:1;';
+  if(!st) return '<span aria-hidden="true" style="'+base+'color:var(--border3);">·</span>';
+  var sty=st==="cap"?'background:color-mix(in srgb,var(--ok) 22%,transparent);color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 45%,transparent);'
+    :st==="try"?'background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);'
+    :'background:transparent;color:var(--dim);border:1px dashed var(--border3);';
+  var txt=label||(st==="try"?"✗":"✓");
+  if(!sid) return '<span aria-hidden="true" style="'+base+sty+'">'+esc(txt)+'</span>';
+  var word=st==="cap"?"Captured "+fmtDate(r.captured_at):st==="old"?"Captured before range ("+fmtDate(r.captured_at)+")":"Tried, not captured";
+  var detail=(r&&r.tries?" · "+r.tries+" submission"+(r.tries==1?"":"s")+" in range, "+(r.wrongs||0)+" wrong · last "+fmtDate(r.last_at):"");
+  var t=tip+": "+word+detail;
+  return '<button type="button" title="'+esc(t)+'" aria-label="'+esc(t)+'" onclick="openFlag(\''+sid+'\',\''+esc(key)+'\')" style="'+base+sty+'cursor:pointer;">'+esc(txt)+'</button>';
+}
+function fcheckView(){
+  if(!FCK&&CUR){ setTimeout(loadFlagChecklist,0); }
+  var sel='padding:5px 8px;border-radius:7px;border:1px solid var(--border);background:var(--bg);color:var(--bright);font:inherit;font-size:12px;';
+  var lab='class="mono" style="font-size:10px;letter-spacing:1.5px;color:var(--faint);"';
+  var mods={}; fckChals().forEach(function(c){ if(c.module!=null) mods[c.module]=1; });
+  var modList=Object.keys(mods).sort(function(a,b){ return Number(a)-Number(b); });
+  var h='<div class="mono" style="font-size:11px;color:var(--faint);margin-bottom:14px;line-height:1.6;max-width:820px;">'+
+    'Which flags each student worked on in a time window. A flag counts as attempted when the student submitted at least one answer in the window. '+
+    'Click any mark for that student’s full attempt history on the flag.</div>';
+  h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">'+
+    '<span '+lab+'>RANGE</span>'+
+    '<button class="btn sm'+(FCK_MODE==="days"?' pri':'')+'" type="button" onclick="fckSetMode(\'days\')">Last</button>'+
+    '<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);"><input type="number" min="1" max="365" value="'+FCK_DAYS+'" aria-label="Number of days" onchange="fckSetDays(this.value)" style="'+sel+'width:64px;"> days</label>'+
+    '<button class="btn sm'+(FCK_MODE==="date"?' pri':'')+'" type="button" onclick="fckSetMode(\'date\')" style="margin-left:6px;">Since</button>'+
+    '<input type="date" aria-label="Start date" value="'+esc(FCK_DATE)+'" max="'+fckYmd(new Date())+'" onchange="fckSetDate(this.value)" style="'+sel+'">'+
+    '<button class="btn sm" type="button" title="Reload" aria-label="Reload checklist" onclick="loadFlagChecklist()">↻</button>'+
+  '</div>';
+  h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">'+
+    '<label '+lab+' for="fckMod">MODULE</label>'+
+    '<select id="fckMod" onchange="fckSet(\'mod\',this.value)" style="'+sel+'"><option value="all">All modules</option>'+
+      modList.map(function(m){ return '<option value="'+esc(m)+'"'+(String(FCK_MOD)===m?' selected':'')+'>Module '+esc(m)+'</option>'; }).join('')+'</select>'+
+    '<label for="fckSort" class="mono" style="font-size:10px;letter-spacing:1.5px;color:var(--faint);margin-left:8px;">SORT</label>'+
+    '<select id="fckSort" onchange="fckSet(\'sort\',this.value)" style="'+sel+'">'+
+      [["student","Student"],["hacker","Hacker name"],["most","Most attempted"],["least","Fewest attempted"]].map(function(o){ return '<option value="'+o[0]+'"'+(FCK_SORT===o[0]?' selected':'')+'>'+o[1]+'</option>'; }).join('')+'</select>'+
+    '<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);margin-left:8px;"><input type="checkbox"'+(FCK_LV?' checked':'')+' onchange="fckSet(\'lv\',this.checked)"> One column per level</label>'+
+    '<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);"><input type="checkbox"'+(FCK_ALL?' checked':'')+' onchange="fckSet(\'all\',this.checked)"> Show flags nobody tried</label>'+
+    (FCK&&FCK.rows?'<span style="margin-left:auto;">'+CSV.button("exportFlagChecklist()")+'</span>':'')+
+  '</div>';
+  if(!FCK||FCK.loading) return h+'<div class="empty"><span class="spin"></span></div>';
+  if(FCK.error) return h+'<div class="empty" style="color:var(--bad)">'+
+    (FCK.error==="missing_rpc"?'Run supabase/flag-checklist.sql in the Supabase SQL Editor to turn this on.'
+      :FCK.error==="no_attempt_log"?'Run supabase/attempt-log.sql first, then supabase/flag-checklist.sql.'
+      :'Could not load: '+esc(FCK.error))+'</div>';
+  var D=fckData();
+  var sinceTxt=D.since.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})+(FCK_MODE==="days"?" "+D.since.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}):"");
+  var anyTried=D.rows.filter(function(r){ return r.tried>0; }).length;
+  h+='<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px;font-size:12px;color:var(--dim);">'+
+    '<span>Since <b style="color:var(--bright)">'+esc(sinceTxt)+'</b> · <b style="color:var(--bright)">'+anyTried+'</b> of '+D.rows.length+' students attempted · <b style="color:var(--bright)">'+D.cols.length+'</b> flag'+(D.cols.length==1?'':'s')+' shown</span>'+
+    '<span style="display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap;margin-left:auto;">'+
+      '<span style="display:inline-flex;gap:5px;align-items:center;">'+fckMark("cap","✓","","",null,"")+' captured in range</span>'+
+      '<span style="display:inline-flex;gap:5px;align-items:center;">'+fckMark("try","✗","","",null,"")+' tried, not captured</span>'+
+      '<span style="display:inline-flex;gap:5px;align-items:center;">'+fckMark("old","✓","","",null,"")+' captured earlier</span>'+
+      (FCK_LV?'':'<span>E / M / H = level</span>')+
+    '</span></div>';
+  if(!D.rows.length) return h+'<div class="empty">No students in this class yet.</div>';
+  if(!D.cols.length) return h+'<div class="empty">No flag attempts in this range'+(FCK_MOD!=="all"?' for Module '+esc(FCK_MOD):'')+'. Widen the range or tick “Show flags nobody tried”.</div>';
+  var stick='position:sticky;left:0;background:var(--panel);';
+  h+='<div style="overflow:auto;max-height:72vh;border:1px solid var(--border2);border-radius:10px;"><table style="font-size:12px;border-collapse:separate;border-spacing:0;"><thead><tr>'+
+    '<th style="'+stick+'top:0;z-index:4;vertical-align:bottom;">Student</th>'+
+    '<th style="position:sticky;top:0;background:var(--panel);z-index:3;vertical-align:bottom;text-align:right;" title="Flags (levels) attempted in range">Tried</th>'+
+    '<th style="position:sticky;top:0;background:var(--panel);z-index:3;vertical-align:bottom;text-align:right;" title="Captured in range">Done</th>'+
+    '<th style="position:sticky;top:0;background:var(--panel);z-index:3;vertical-align:bottom;text-align:right;" title="Tried in range but not captured">Open</th>'+
+    D.cols.map(function(c){
+      var full=(c.module!=null?"M"+c.module+" · ":"")+c.title+(c.lv?" ["+c.lv+"]":"")+" — "+c.tried+" students tried, "+c.capd+" captured"+(c.keys.length>1?" every level":"");
+      return '<th title="'+esc(full)+'" style="position:sticky;top:0;background:var(--panel);z-index:3;vertical-align:bottom;padding:8px 4px;text-align:center;cursor:default;">'+
+        '<div style="writing-mode:vertical-rl;transform:rotate(180deg);max-height:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:none;letter-spacing:0;font:600 11px \'IBM Plex Sans\',system-ui,sans-serif;color:var(--text);margin:0 auto;">'+esc(c.title)+(c.lv?' · '+esc(c.lv.charAt(0)):'')+'</div>'+
+        '<div style="margin-top:6px;color:var(--dim);">'+(c.module!=null?'M'+esc(c.module):'')+'</div>'+
+        '<div style="color:var(--ok);letter-spacing:0;">'+c.capd+'/'+c.tried+'</div></th>';
+    }).join('')+'</tr></thead><tbody>';
+  D.rows.forEach(function(r){
+    var s=r.s, who=(s.handle||"?");
+    h+='<tr><td style="'+stick+'z-index:2;white-space:nowrap;"><button type="button" onclick="openStudent(\''+s.id+'\')" style="background:none;border:0;padding:0;cursor:pointer;text-align:left;font:inherit;">'+
+        '<b style="color:var(--bright);font-size:12px;">'+esc(r.g||s.email||"—")+'</b><div class="mono" style="font-size:10px;color:var(--accent);">'+esc(who)+'</div></button></td>'+
+      '<td class="mono" style="text-align:right;color:'+(r.tried?'var(--bright)':'var(--faint)')+';font-weight:700;">'+r.tried+'</td>'+
+      '<td class="mono" style="text-align:right;color:'+(r.capd?'var(--ok)':'var(--faint)')+';">'+r.capd+'</td>'+
+      '<td class="mono" style="text-align:right;color:'+(r.open?'var(--warn)':'var(--faint)')+';">'+r.open+'</td>'+
+      D.cols.map(function(c){
+        var multi=c.keys.length>1;
+        return '<td style="text-align:center;padding:6px 4px;white-space:nowrap;"><span style="display:inline-flex;gap:2px;">'+
+          c.keys.map(function(k){
+            var row=r.m[k.k], st=fckState(row,D.since);
+            return fckMark(st,multi?(k.lv||"?").charAt(0):"",s.id,k.k,row,who+" · "+c.title+(k.lv?" ["+k.lv+"]":""));
+          }).join('')+'</span></td>';
+      }).join('')+'</tr>';
+  });
+  return h+'</tbody></table></div>';
+}
+/* Spreadsheet export: one row per student, one column per flag level, same
+   range / module / filter as the screen. */
+function exportFlagChecklist(){
+  if(!FCK||!FCK.rows) return;
+  var D=fckData(), keys=[];
+  D.cols.forEach(function(c){ c.keys.forEach(function(k){ keys.push({k:k.k,h:(c.module!=null?"M"+c.module+" ":"")+c.title+(k.lv?" ["+k.lv+"]":"")}); }); });
+  var out=[["Email","Hacker name","Tried in range","Captured in range","Tried, not captured"].concat(keys.map(function(k){ return k.h; }))];
+  D.rows.forEach(function(r){
+    out.push([r.s.email||"",r.s.handle||"",r.tried,r.capd,r.open].concat(keys.map(function(k){
+      var row=r.m[k.k], st=fckState(row,D.since);
+      return st==="cap"?"Captured":st==="old"?"Captured earlier":st==="try"?"Tried ("+(row.wrongs||0)+" wrong)":"";
+    })));
+  });
+  CSV.download(out,"flag-checklist-since-"+fckYmd(D.since),CUR.name);
 }
 function wxpWeekLabel(k){ var p=k.split("-"); var d=new Date(+p[0],+p[1]-1,+p[2]); return d.toLocaleDateString(undefined,{month:"short",day:"numeric"}); }
 function weekXpView(){
