@@ -2055,28 +2055,43 @@ function wxpRows(){
    attempt_events (every submission) + flag_events (captures) by
    ctf_t_flag_checklist in supabase/flag-checklist.sql. Click a mark for that
    student's full attempt history on the flag (openFlag). */
-var FCK=null, FCK_MODE="days", FCK_DAYS=7, FCK_DATE="", FCK_MOD="all", FCK_ALL=false, FCK_LV=false, FCK_SORT="student";
+var FCK=null, FCK_MODE="days", FCK_DAYS=7, FCK_DATE="", FCK_END="", FCK_MOD="all", FCK_ALL=false, FCK_LV=false, FCK_SORT="student";
 function fckYmd(d){ var p=function(n){ return (n<10?"0":"")+n; }; return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate()); }
+function fckDay(v,add){ var p=String(v).split("-"); return new Date(+p[0],+p[1]-1,+p[2]+(add||0)); }
+var FCK_RX=/^\d{4}-\d{2}-\d{2}$/;
 function fckSince(){
-  if(FCK_MODE==="date"&&/^\d{4}-\d{2}-\d{2}$/.test(FCK_DATE)){ var p=FCK_DATE.split("-"); return new Date(+p[0],+p[1]-1,+p[2]); }
+  if((FCK_MODE==="date"||FCK_MODE==="range")&&FCK_RX.test(FCK_DATE)) return fckDay(FCK_DATE);
   return new Date(Date.now()-Math.max(1,Number(FCK_DAYS)||7)*864e5);
 }
+/* range mode: the end date counts in full (until midnight after it); null = no end */
+function fckUntil(){
+  if(FCK_MODE!=="range"||!FCK_RX.test(FCK_END)) return null;
+  var u=fckDay(FCK_END,1), s=fckSince();
+  return u>s?u:fckDay(FCK_DATE,1);
+}
 async function loadFlagChecklist(){
-  if(!CUR) return; var cid=CUR.id, since=fckSince();
+  if(!CUR) return; var cid=CUR.id, since=fckSince(), until=fckUntil();
   FCK={loading:true}; if(TAB==="fcheck") renderMain();
   try{
-    var r=await rpc("ctf_t_flag_checklist",{p_class:cid,p_since:since.toISOString()});
+    var r=await rpc("ctf_t_flag_checklist",{p_class:cid,p_since:since.toISOString(),p_until:until?until.toISOString():null});
     if(!CUR||CUR.id!==cid) return;
-    FCK=Array.isArray(r)?{rows:r,since:since}:(r&&r.error?{error:r.error}:{rows:[],since:since});
+    FCK=Array.isArray(r)?{rows:r,since:since,until:until}:(r&&r.error?{error:r.error}:{rows:[],since:since,until:until});
   }catch(e){
     if(!CUR||CUR.id!==cid) return;
     FCK={error:/function|not find|schema cache/i.test((e&&e.message)||"")?"missing_rpc":((e&&e.message)||"failed")};
   }
   if(TAB==="fcheck") renderMain();
 }
-function fckSetMode(m){ FCK_MODE=m; if(m==="date"&&!FCK_DATE) FCK_DATE=fckYmd(new Date(Date.now()-7*864e5)); loadFlagChecklist(); }
+function fckSetMode(m){
+  FCK_MODE=m;
+  if((m==="date"||m==="range")&&!FCK_DATE) FCK_DATE=fckYmd(new Date(Date.now()-7*864e5));
+  if(m==="range"&&!FCK_END) FCK_END=fckYmd(new Date());
+  loadFlagChecklist();
+}
+function fckSetEnd(v){ if(!FCK_RX.test(v||"")) return; FCK_END=v; FCK_MODE="range"; if(FCK_DATE>v) FCK_DATE=v; loadFlagChecklist(); }
+function fckToday(){ FCK_DATE=FCK_END=fckYmd(new Date()); FCK_MODE="range"; loadFlagChecklist(); }
 function fckSetDays(v){ var n=Math.round(Number(v)); if(!(n>=1)) return; FCK_DAYS=Math.min(n,365); FCK_MODE="days"; loadFlagChecklist(); }
-function fckSetDate(v){ if(!/^\d{4}-\d{2}-\d{2}$/.test(v||"")) return; FCK_DATE=v; FCK_MODE="date"; loadFlagChecklist(); }
+function fckSetDate(v,keep){ if(!FCK_RX.test(v||"")) return; FCK_DATE=v; if(keep&&FCK_MODE==="range"){ if(FCK_END&&FCK_END<v) FCK_END=v; } else FCK_MODE="date"; loadFlagChecklist(); }
 function fckSet(k,v){ if(k==="mod") FCK_MOD=v; else if(k==="all") FCK_ALL=!!v; else if(k==="lv") FCK_LV=!!v; else if(k==="sort") FCK_SORT=v; renderMain(); }
 /* columns straight from the course config, same key rules as flagsOf/syncManifest */
 function fckChals(){
@@ -2090,11 +2105,12 @@ function fckChals(){
 }
 /* state of one key for one student: cap (captured in range), old (captured before range),
    try (submitted in range, not captured), "" (nothing) */
-function fckState(r,since){
+function fckState(r,since,until){
   if(!r) return "";
-  var capIn=r.captured_at&&new Date(r.captured_at)>=since;
-  if(capIn) return "cap";
-  if(r.captured_at) return "old";
+  if(until===undefined) until=FCK&&FCK.until;
+  var c=r.captured_at?new Date(r.captured_at):null;
+  if(c&&c>=since&&(!until||c<until)) return "cap";
+  if(c&&c<since) return "old";
   return (r.tries||0)>0?"try":"";
 }
 function fckData(){
@@ -2160,6 +2176,13 @@ function fcheckView(){
     '<label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);"><input type="number" min="1" max="365" value="'+FCK_DAYS+'" aria-label="Number of days" onchange="fckSetDays(this.value)" style="'+sel+'width:64px;"> days</label>'+
     '<button class="btn sm'+(FCK_MODE==="date"?' pri':'')+'" type="button" onclick="fckSetMode(\'date\')" style="margin-left:6px;">Since</button>'+
     '<input type="date" aria-label="Start date" value="'+esc(FCK_DATE)+'" max="'+fckYmd(new Date())+'" onchange="fckSetDate(this.value)" style="'+sel+'">'+
+    '<button class="btn sm'+(FCK_MODE==="range"?' pri':'')+'" type="button" onclick="fckSetMode(\'range\')" style="margin-left:6px;">Between</button>'+
+    (FCK_MODE==="range"
+      ?'<input type="date" aria-label="From date" value="'+esc(FCK_DATE)+'" max="'+fckYmd(new Date())+'" onchange="fckSetDate(this.value,1)" style="'+sel+'">'+
+        '<span style="font-size:12px;color:var(--dim);">and</span>'+
+        '<input type="date" aria-label="To date" value="'+esc(FCK_END)+'" min="'+esc(FCK_DATE)+'" max="'+fckYmd(new Date())+'" onchange="fckSetEnd(this.value)" style="'+sel+'">'
+      :'')+
+    '<button class="btn sm" type="button" title="Just today" onclick="fckToday()">Today</button>'+
     '<button class="btn sm" type="button" title="Reload" aria-label="Reload checklist" onclick="loadFlagChecklist()">↻</button>'+
   '</div>';
   h+='<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">'+
@@ -2179,10 +2202,12 @@ function fcheckView(){
       :FCK.error==="no_attempt_log"?'Run supabase/attempt-log.sql first, then supabase/flag-checklist.sql.'
       :'Could not load: '+esc(FCK.error))+'</div>';
   var D=fckData();
-  var sinceTxt=D.since.toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"})+(FCK_MODE==="days"?" "+D.since.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}):"");
+  var dOpt={weekday:"short",month:"short",day:"numeric"};
+  var sinceTxt=D.since.toLocaleDateString(undefined,dOpt)+(FCK_MODE==="days"?" "+D.since.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"}):"");
+  if(FCK.until){ var lastDay=new Date(FCK.until.getTime()-864e5); sinceTxt=fckYmd(lastDay)===fckYmd(D.since)?D.since.toLocaleDateString(undefined,dOpt)+" only":D.since.toLocaleDateString(undefined,dOpt)+" \u2013 "+lastDay.toLocaleDateString(undefined,dOpt); }
   var anyTried=D.rows.filter(function(r){ return r.tried>0; }).length;
   h+='<div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin-bottom:12px;font-size:12px;color:var(--dim);">'+
-    '<span>Since <b style="color:var(--bright)">'+esc(sinceTxt)+'</b> · <b style="color:var(--bright)">'+anyTried+'</b> of '+D.rows.length+' students attempted · <b style="color:var(--bright)">'+D.cols.length+'</b> flag'+(D.cols.length==1?'':'s')+' shown</span>'+
+    '<span>'+(FCK.until?'':'Since ')+'<b style="color:var(--bright)">'+esc(sinceTxt)+'</b> · <b style="color:var(--bright)">'+anyTried+'</b> of '+D.rows.length+' students attempted · <b style="color:var(--bright)">'+D.cols.length+'</b> flag'+(D.cols.length==1?'':'s')+' shown</span>'+
     '<span style="display:inline-flex;gap:10px;align-items:center;flex-wrap:wrap;margin-left:auto;">'+
       '<span style="display:inline-flex;gap:5px;align-items:center;">'+fckMark("cap","✓","","",null,"")+' captured in range</span>'+
       '<span style="display:inline-flex;gap:5px;align-items:center;">'+fckMark("try","✗","","",null,"")+' tried, not captured</span>'+
@@ -2235,7 +2260,7 @@ function exportFlagChecklist(){
       return st==="cap"?"Captured":st==="old"?"Captured earlier":st==="try"?"Tried ("+(row.wrongs||0)+" wrong)":"";
     })));
   });
-  CSV.download(out,"flag-checklist-since-"+fckYmd(D.since),CUR.name);
+  CSV.download(out,FCK.until?"flag-checklist-"+fckYmd(D.since)+"-to-"+fckYmd(new Date(FCK.until.getTime()-864e5)):"flag-checklist-since-"+fckYmd(D.since),CUR.name);
 }
 function wxpWeekLabel(k){ var p=k.split("-"); var d=new Date(+p[0],+p[1]-1,+p[2]); return d.toLocaleDateString(undefined,{month:"short",day:"numeric"}); }
 function weekXpView(){
@@ -2432,7 +2457,87 @@ async function openStudent(sid){
   catch(e){ DETAIL={error:"load"}; }
   renderStudentModal();
 }
-function closeStudent(){ DETAIL=null; renderStudentModal(); }
+function closeStudent(){ DETAIL=null; SCTF=null; renderStudentModal(); }
+/* ----- student CTF details (41.1): every flag the student submitted on or
+   captured, with first attempt, attempt counts and solve date. From
+   ctf_t_student_flags in supabase/flag-checklist.sql. */
+var SCTF=null, SCTF_SHOW="worked";
+async function openStudentCtf(sid){
+  SCTF={loading:true,sid:sid}; renderStudentModal();
+  try{
+    var r=await rpc("ctf_t_student_flags",{p_student:sid});
+    if(!SCTF||SCTF.sid!==sid) return;
+    SCTF=Array.isArray(r)?{sid:sid,rows:r}:{sid:sid,error:(r&&r.error)||"failed"};
+  }catch(e){
+    if(!SCTF||SCTF.sid!==sid) return;
+    SCTF={sid:sid,error:/function|not find|schema cache/i.test((e&&e.message)||"")?"missing_rpc":((e&&e.message)||"failed")};
+  }
+  renderStudentModal();
+}
+function closeStudentCtf(){ SCTF=null; renderStudentModal(); }
+function setSctfShow(v){ SCTF_SHOW=v; renderStudentModal(); }
+function sctfRows(){
+  var by={}; (SCTF.rows||[]).forEach(function(r){ by[r.flag_key]=r; });
+  var out=[], seen={};
+  fckChals().forEach(function(c){
+    c.keys.forEach(function(k){
+      seen[k.k]=1; var r=by[k.k]||null;
+      out.push({key:k.k,module:c.module,title:c.title,lv:k.lv,r:r,
+        st:r&&r.captured_at?"solved":r&&r.tries?"open":"none"});
+    });
+  });
+  /* flags no longer in the course config still show, at the end */
+  Object.keys(by).forEach(function(k){ if(!seen[k]){ var r=by[k]; out.push({key:k,module:null,title:k,lv:"",r:r,st:r.captured_at?"solved":r.tries?"open":"none"}); } });
+  return out;
+}
+function sctfHtml(s){
+  var h='<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">'+
+    '<button class="btn sm" type="button" onclick="closeStudentCtf()">\u2190 Back to record</button>'+
+    '<span class="mono" style="font-size:11px;letter-spacing:1.5px;color:var(--faint);">CTF DETAILS</span>';
+  if(!SCTF||SCTF.loading) return h+'</div><div class="empty"><span class="spin"></span></div>';
+  if(SCTF.error) return h+'</div><div class="empty" style="color:var(--bad)">'+
+    (SCTF.error==="missing_rpc"?'Run supabase/flag-checklist.sql in the Supabase SQL Editor to turn this on.'
+      :SCTF.error==="no_attempt_log"?'Run supabase/attempt-log.sql first, then supabase/flag-checklist.sql.'
+      :'Could not load: '+esc(SCTF.error))+'</div>';
+  var all=sctfRows();
+  var nS=all.filter(function(x){return x.st==="solved";}).length, nO=all.filter(function(x){return x.st==="open";}).length, nN=all.length-nS-nO;
+  var rows=all.filter(function(x){ return SCTF_SHOW==="all"||(SCTF_SHOW==="worked"?x.st!=="none":x.st===SCTF_SHOW); });
+  var chip=function(v,t){ return '<button class="btn sm'+(SCTF_SHOW===v?' pri':'')+'" type="button" onclick="setSctfShow(\''+v+'\')">'+t+'</button>'; };
+  h+='<span style="margin-left:auto;display:inline-flex;gap:6px;flex-wrap:wrap;">'+
+      chip("worked","Worked on ("+(nS+nO)+")")+chip("solved","Solved ("+nS+")")+chip("open","Not solved yet ("+nO+")")+chip("all","All flags ("+all.length+")")+
+      CSV.button("exportStudentCtf()")+'</span></div>';
+  if(!rows.length) return h+'<div class="empty" style="padding:22px;font-size:13px;">Nothing to show here yet.</div>';
+  var d=function(t){ return t?'<span style="white-space:nowrap">'+fmtDate(t)+'</span>':'<span style="color:var(--faint)">\u2014</span>'; };
+  h+='<div style="overflow:auto;max-height:60vh;"><table style="font-size:12px;"><thead><tr>'+
+    '<th>Module</th><th>Challenge</th><th>Level</th><th>First attempted</th><th style="text-align:right">Attempts</th><th style="text-align:right">Wrong</th><th>Solved</th></tr></thead><tbody>';
+  rows.forEach(function(x){
+    var r=x.r||{}, lvlC=x.lv==="Hard"?"var(--bad)":x.lv==="Medium"?"var(--warn)":"var(--ok)";
+    var solved=x.st==="solved"?'<span style="color:var(--ok);font-weight:700;white-space:nowrap">\u2713 '+fmtDate(r.captured_at)+'</span>'
+      :x.st==="open"?'<span style="color:var(--warn)">Not yet</span>':'<span style="color:var(--faint)">\u2014</span>';
+    var click=x.r?' style="cursor:pointer" onclick=\'openFlag("'+s.id+'","'+esc(x.key).replace(/"/g,"")+'")\' title="Full attempt history"':'';
+    h+='<tr'+click+'>'+
+      '<td class="mono" style="color:var(--dim)">'+(x.module!=null?'M'+esc(x.module):'\u2014')+'</td>'+
+      '<td><span style="color:var(--accent);">'+esc(x.title)+'</span></td>'+
+      '<td>'+(x.lv?'<span class="pill" style="background:color-mix(in srgb,'+lvlC+' 14%,transparent);color:'+lvlC+'">'+esc(x.lv)+'</span>':'\u2014')+'</td>'+
+      '<td style="color:var(--dim)">'+d(r.first_at)+'</td>'+
+      '<td class="mono" style="text-align:right">'+(r.tries||0)+'</td>'+
+      '<td class="mono" style="text-align:right;color:'+(r.wrongs?'var(--warn)':'var(--faint)')+'">'+(r.wrongs||0)+'</td>'+
+      '<td>'+solved+'</td></tr>';
+  });
+  h+='</tbody></table></div>'+
+    '<div class="mono" style="font-size:10px;color:var(--faint);margin-top:8px;line-height:1.6;">Attempts count every answer submitted, right or wrong. A dash under First attempted means the flag was solved before attempts were being logged.</div>';
+  return h;
+}
+function exportStudentCtf(){
+  if(!SCTF||!SCTF.rows||!DETAIL||!DETAIL.student) return;
+  var s=DETAIL.student, iso=function(t){ return t?new Date(t).toLocaleString():""; };
+  var out=[["Module","Challenge","Level","First attempted","Attempts","Wrong","Solved","Solved on"]];
+  sctfRows().filter(function(x){ return SCTF_SHOW==="all"||(SCTF_SHOW==="worked"?x.st!=="none":x.st===SCTF_SHOW); }).forEach(function(x){
+    var r=x.r||{};
+    out.push([x.module!=null?"M"+x.module:"",x.title,x.lv||"",iso(r.first_at),r.tries||0,r.wrongs||0,x.st==="solved"?"Yes":x.st==="open"?"Not yet":"",iso(r.captured_at)]);
+  });
+  CSV.download(out,"ctf-details-"+String(s.handle||"student").replace(/[^\w-]+/g,"_"),s.class_name||(CUR&&CUR.name)||"");
+}
 function renderStudentModal(){
   var m=el("studentModal");
   if(!DETAIL){ m.style.display="none"; m.innerHTML=""; return; }
@@ -2450,6 +2555,7 @@ function renderStudentModal(){
   var pct=s.total_count?Math.round(s.solved_count/s.total_count*100):0;
 
   var stat=function(n,k,col){ return '<div class="stat"><div class="n" style="'+(col?'color:'+col:'')+'">'+n+'</div><div class="k">'+k+'</div></div>'; };
+  if(SCTF&&SCTF.sid!==s.id) SCTF=null;
   var h='<div class="card fade" style="width:min(940px,96vw);max-height:92vh;overflow:auto;padding:26px;">'+
     '<div style="display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:18px;">'+
       '<div><div class="mono" style="font-size:11px;letter-spacing:1.5px;color:var(--faint);">STUDENT RECORD</div>'+
@@ -2457,6 +2563,7 @@ function renderStudentModal(){
         '<div class="mono" style="font-size:11px;color:var(--dim);">'+esc(s.email||"")+' \u00b7 '+esc(s.class_name||"")+'</div></div>'+
       '<div style="margin-left:auto;display:flex;gap:8px;">'+
         '<button class="btn sm" onclick=\'setHandle("'+s.id+'","'+esc(s.handle).replace(/"/g,"")+'")\'>Rename</button>'+
+        '<button class="btn sm" type="button" onclick="openStudentCtf(\''+s.id+'\')">CTF details</button>'+
         '<button class="btn sm" onclick="closeStudent()">Close</button></div>'+
     '</div>'+
     '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:20px;">'+
@@ -2470,7 +2577,8 @@ function renderStudentModal(){
       stat(days.length,"ACTIVE DAYS")+
       stat(fmtMin(vlogTotal(s)),"VOCAB TIME",vlogTotal(s)?"var(--accent)":"")+
     '</div>'+
-    vlogStrip(s)+xpGrantPanel(s);
+    (SCTF?'':vlogStrip(s)+xpGrantPanel(s));
+  if(SCTF){ m.innerHTML=h+sctfHtml(s)+'</div>'; return; }
 
   // recent activity days as a compact strip
   if(days.length){
@@ -2481,7 +2589,7 @@ function renderStudentModal(){
       '</div>';
   }
 
-  h+='<div class="mono" style="font-size:11px;letter-spacing:1.5px;color:var(--faint);margin-bottom:10px;">FLAG CAPTURES ('+flags.length+') <span style="color:var(--dim);letter-spacing:0;">\u2014 click a row for the full attempt history</span></div>';
+  h+='<div class="mono" style="font-size:11px;letter-spacing:1.5px;color:var(--faint);margin-bottom:10px;">FLAG CAPTURES ('+flags.length+') <span style="color:var(--dim);letter-spacing:0;">\u2014 click a row for the full attempt history \u00b7 <button type="button" onclick="openStudentCtf(\''+s.id+'\')" style="background:none;border:0;padding:0;font:inherit;color:var(--accent);cursor:pointer;text-decoration:underline;">see all CTF details</button></span></div>';
   if(!flags.length) h+='<div class="empty" style="padding:22px;font-size:13px;">No captures yet.</div>';
   else{
     h+='<div style="overflow:auto;max-height:280px;"><table style="font-size:12px;"><thead><tr>'+

@@ -11,6 +11,91 @@ a cache tag (`?v=9.0.0`) — bump both together on every release.
 
 ---
 
+## 41.1.0 — 2026-12-14
+- **Flag checklist: Between dates.** New **Between** range (from date and to date, both days included). Use the same date twice for a single day, or press **Today**. Captures after the end date don't count for the range. CSV file names include both dates.
+- **Student record → CTF details.** New button in each student's record (and a "see all CTF details" link above Flag captures): every flag with module, level, **first attempted**, **attempts**, **wrong** answers and **date solved**. Filter by Worked on / Solved / Not solved yet / All flags, click a row for the full attempt history, and export the table as CSV.
+- SQL: re-run `supabase/flag-checklist.sql`. It replaces `ctf_t_flag_checklist` with a version that takes an end date (`p_until`) and adds `ctf_t_student_flags(p_student)`.
+
+## 41.0.0 — 2026-12-06
+- **Flag checklist** (teacher.html → PROGRESS → Flag checklist): student × flag grid for **the last N days** or **since a date**. Green ✓ = captured in range, amber ✗ = tried (submitted) but not captured, dashed ✓ = captured before the range. Module filter, sort (student / hacker name / most / fewest attempted), one column per challenge (E/M/H marks) or per level, hide/show flags nobody tried. Click a mark for that student's attempt history; click a name for their record. **Export CSV** gives the same grid as a spreadsheet (one column per flag level).
+- New SQL: `supabase/flag-checklist.sql` (`ctf_t_flag_checklist(p_class, p_since)`, run after `attempt-log.sql`).
+
+## 40.5.1 — 2026-11-24
+- Vocab Battle: with exactly one unit picked (Vocab or Acronyms), a checklist of that unit's terms appears (All / None); only ticked terms are sent (min 4). Rematch reuses the same picked terms.
+
+## 40.5.0 — 2026-11-21
+- **Mane Event home redesign** (fight-night poster: hero, student "Admit One" ticket, swipeable game card with per-game art; each card opens setup with that game picked).
+- **Mane Event: lock joins + removal sticks.** Host screen (lobby, countdown, live) has a Players panel (Remove per player) and a **Lock joins** toggle. Locked = new devices are refused ("This game is locked"); players already in can still reconnect. Removed players' device token is banned for that game and their browser keeps a `mane-ban-<code>` marker, so they can't rejoin from that device (was: token deleted, so they could rejoin). IP blocking isn't used: a whole school shares one address.
+- Mane Event: game auto-closes after 45 min with no student activity (relay safety).
+- `.github/workflows/block-secrets.yml`: blanks any pushed key/token and fails the run. Privacy policy + README: Mane Event section.
+
+## 40.4.1 — 2026-11-20
+- Binary set (`js/binary-pool.js`): "largest value" / "how many values" questions in battles, brackets, duels and the projector Duel Arena now use 2–10 bits only (byte versions = 1 byte). Was up to 32 bits. Byte Bounty boss questions unchanged.
+- Binary Conversion practice: **HEX** tab + 15-question Hex quiz.
+
+## 40.4.0 — 2026-11-19
+- **Answer reveal between questions** (`js/answer-reveal.js`) in Vocab Duels / brawls / class vocab battles (vocab-duel.html) and King of the Pride vocab games (bracket-play.html). After every settled question both players see a 2.5 s card with the correct answer and its definition/question ("YOU CRACKED IT" green, "<OPPONENT> GOT IT FIRST" red, "TIME!/NOBODY GOT IT" amber); typing is held until it closes. Skipped on the KO answer (the KO screen shows it).
+- Ping Rush projector shrinks long questions (140+ / 220+ characters) to keep the answer buttons on screen.
+- Binary Conversion: new **Values & Range** question type (N bits → 2^N values, 0 to 2^N − 1).
+
+## 40.3.0 — 2026-11-16
+- **Duel TIME OUT** (`js/time-out.js`), on student Vocab Duels / brawls / class vocab battles (vocab-duel.html) and King of the Pride matches (bracket-play.html). While a fight is live: copy, cut, paste, drag-drop and right-click are blocked. Leaving the page (tab switch, new tab, alt-tab, minimize) sends one wrong answer right away (−25% hp; in sudden death it locks them out of that question) and shows a 3-second TIME OUT screen on return that blocks typing. Nothing is logged. No SQL.
+- Pages that show sheet questions no longer crash if `js/clue-img.js` fails to load (plain-text fallback).
+
+## 40.2.0 — 2026-11-16
+- **Student Binary battles (Cyber 1 / Cyber 2):** Vocab Duel's host card has a Battle type choice, Vocab or **Binary**. A binary duel uses the same random binary question set as class battles (`BINARY_SET.pool()`, module 0, `plain` mode), 2 players = duel, 3–4 = brawl. The card links to the Binary Lab and Text ↔ Binary practice pages for solo practice. Lobby shows BINARY / ACRONYMS instead of M00 / M98. No SQL.
+
+## 40.1.0 — 2026-11-15
+- **King of the Pride: Acronyms game** (Cyber 1 / Cyber 2) beside Vocab, Flags, Binary and Google Sheet. Pick units; Scramble / Decrypt puzzle types only; best of 3 or sudden death. Projector label "A→Z ACRONYM BRACKET". Needs the 40.0 `vocab-duels.sql`.
+
+## 40.0.0 — 2026-11-15
+- **Acronym Vocab Battles (SQL):** Vocab Battle (Cyber 1 / Cyber 2) has a third question set, **Acronyms**, beside Vocab and Binary. Pick units; students see the acronym and type what it stands for. Puzzle types limited to Scramble and Decrypt. Pool items carry `k:'acro'`; `_vd_pool` lets those answers run up to 60 letters (vocab stays 3–24). Module marker 98 = "Acronyms". **Re-run `supabase/vocab-duels.sql`.** install-check guard updated.
+
+## 39.0.0 — 2026-11-15
+- **Acronym Lab (new pages):** `cyber1/acronyms.html` and `cyber2/acronyms.html`. Students see an acronym (e.g. TCP/IP) and type what it stands for. Two modes: **SCRAMBLE** (each word's letters shuffled; hint unscrambles a word, −25) and **DECRYPT** (10 s grace, then letters leak, −15 each). Filter by unit, 10 rounds, graded by text ("and"/punctuation ignored, alternate answers accepted). Acronyms per unit in `cyber1/acronym-data.js` (59) and `cyber2/acronym-data.js` (101); engine `js/acronym-lab.js`. Linked from each Vocabulary Lab. No practice XP.
+
+## 38.1.0 — 2026-11-12
+- **Images in every sheet game:** a picture link (Google Drive file shared "Anyone with the link", or an image address ending .png/.jpg/.gif/.webp) pasted as plain text in a question / definition cell now shows as a picture in Ping Rush (projector, preview, students), Mane Event (Vocab Battle, Q&A Battle, King of the Pride) and King of the Pride on the class site, as well as both Jeopardy games. New shared helper `js/clue-img.js`.
+- Setup screens explain how to add an image (and that Insert → Link, =HYPERLINK and Insert → Image don't come through). The Q&A, vocab and Jeopardy templates each include an image example.
+
+## 38.0.0 — 2026-11-10
+- **New class game: Team Jeopardy** (`team-jeopardy.html` projector, `team-jeopardy-play.html` students; Run class menu, waiting room kind `jeop`). Runs off the Jeopardy sheet (link stays in the teacher's browser). Teams = class squads; squads take turns picking a tile on their devices (first tap counts, random after 15 s, teacher can click). Everyone answers every clue (typed, letter outline, wrong answers cost nothing); correct players add the value to their team. Team score = $ per player. Daily Doubles ×2 for the picking team's correct players.
+- **New XP standard for class games:** 1st 200 · 2nd 150 · 3rd 100. Team games (Team Battle, Vocab Class Battle, Team Jeopardy, a won Boss Raid) pay every player on the placing team; Ping Rush and King of the Pride pay by individual place (both semifinal losers = 3rd); Vocab Brawl by KO-point places. 1v1 Flag / Vocab Duel winner +200. MVP +100 in Team Battle, Vocab Class Battle, Boss Raid, Vocab Brawl and Team Jeopardy. Everyone else who played still +5.
+- SQL: **new `supabase/team-jeopardy.sql`** (#54; lockdown.sql is now #55). **Re-run** `waiting-room.sql`, `team-battles.sql`, `vocab-duels.sql`, `arena-duels.sql`, `raids.sql`, `brackets.sql`, `ping-rush.sql`, then `team-jeopardy.sql` and `lockdown.sql`.
+
+## 37.4.0 — 2026-11-10
+- **New: Team Jeopardy** in Mane Event (5th game card; the projector-only game is now "Classic Jeopardy"). Uses the Jeopardy sheet layout. Students join with the code and are put on teams (drag to move). Teams take turns picking a tile on their devices (first tap counts; random pick after 15 s; the teacher can also click a tile). Every student answers every clue on their device (typed, with a letter outline); each correct player adds the value to their team; wrong answers cost nothing. Team score = average $ per player. Daily Doubles (0–2): the picking team's correct players earn ×2. Answer screen shows each team's % correct; next pick starts automatically after 9 s. Podium of teams + top earners. Board themes: Lion Pride or Classic TV.
+- Waiting room (class duels): drag a student to another squad.
+
+## 37.3.0 — 2026-11-10
+- **New: Mane Event Jeopardy** (`mane-event/jeopardy.html`, 4th card on the Mane Event game picker). Runs off the same Google Sheet as the Jeopardy Review Game (row 1 categories, then question/answer rows; a label column A is skipped). Themes: Lion Pride (kelly green & white) or Classic TV. 2–6 named teams, one-click ✓/✕ scoring with undo and ± adjust, Daily Doubles (0–3) with wagers, image clues (image or Drive links), optional clue timer, podium + confetti. Projector only, no student devices; saved in the browser so a refresh resumes. Template: `mane-event/jeopardy-template.csv`.
+- **ALL questions** option for Ping Rush and Mane Event Q&A Battle (Ping Rush now allows up to 500; re-run `supabase/ping-rush.sql`).
+- Mane Event: join code no longer clips in narrow windows.
+
+## 37.2.0 — 2026-11-10
+- **Ping Rush + Mane Event Q&A Battle get the full energy pack:** "QUESTION 3 · PING!/ROAR!" intro, a ping each time a student answers with a popping "12 / 24 locked in" counter, timer that turns green → amber → red and pulses in the last 5 s, coloured A–D tiles, reveal that highlights the right choice, sliding leaderboard with ▲/▼ and streak badges, podium 3rd → 2nd → 1st with drumroll + confetti. Students: coloured A–D buttons (keys A–D work), green/red flash, streak badge, rank change after each question.
+- **Double points:** a **Double** column (yes) in the sheet, or the teacher's **Make next ×2** button on the answer screen. The question shows a DOUBLE POINTS ×2 banner; correct answers score twice.
+- **Points behind:** after each question students see "240 pts behind #3" (or "You're in the lead!").
+- SQL: **re-run `supabase/ping-rush.sql`** (new `ctf_t_pr_double`; state returns `x2`, `next_x2`, `gap`).
+
+## 37.1.0 — 2026-11-09
+- **Ping Rush + Mane Event Roar Rush: Pace setting.** *Timed* (ends on the timer or when everyone answers; teacher presses Next), *Teacher-paced* (no timer; teacher presses Show answer, then Next, so the class can discuss) or *Auto-advance* (next question 8 s after the answer shows).
+- **Per-question time:** an optional **Time** column (seconds, 5–300) in the Google Sheet / CSV. Rows without one use the game's time per question. Speed points are measured against each question's own time. The Q&A template has the column with examples.
+- SQL: **re-run `supabase/ping-rush.sql`** (adds pace / q_start / revealed_at; `ctf_t_pr_start` now takes `p_pace`).
+
+## 37.0.0 — 2026-11-09
+- **New class game: Ping Rush** (`ping-rush.html` projector, `ping-rush-play.html` students). Everyone answers the same question at once; faster correct answers score more (500–1,000, +100 for 3 in a row). Leaderboard after each question, podium at the end.
+- Questions from a Google Sheet (same vocab / Q&A formats as Mane Event, link visible to the teacher only) or course vocab (word bank or typed with a letter outline). 10–30 questions, 10–60 s each.
+- Students join through the Duel Waiting Room (5 s countdown). XP: 1st +25, 2nd +15, 3rd +10, everyone else who answered +5.
+- **New SQL: `supabase/ping-rush.sql`** (run #53, lockdown.sql is now #54). **Re-run `supabase/waiting-room.sql` first** (adds kind `rush`).
+- King of the Pride: Google Sheet questions; dashboard labels renamed from Duel Bracket.
+
+## 36.0.1 — 2026-10-27
+- **Repo cleanup** (same as the Claude Code cleanup branch, applied on top of 36.0.0): 35 shared scripts moved into `js/`; every page and the in-code script lists in arena-duel, bracket-play, lobby, raid-play and vocab-duel updated; skins.js font path adjusted.
+- Removed stray files (`support.js`, `.thumbnail`, `github.md`). Error Identifier is on the simulators hub and in the directory.
+- teacher.html: Directory, Reward Rally and Teacher Tools links no longer point outside the site.
+- Private-file guard runs from `.github/workflows/`; `CLAUDE.md` and `tools-dev/` are now private (in `.gitignore` and the guard's list).
+
 ## 36.0.0 — 2026-10-26
 - **Emails only, no names.** New `supabase/no-names.sql` (run #51, lockdown.sql is now #52): blanks every stored name (roster upload, teachers, vocab quiz attempts) and blocks new ones with triggers. The Google account name is no longer read.
 - Also strips the Google name + photo that Supabase Auth copies into `auth.users` / `auth.identities` on every sign-in.

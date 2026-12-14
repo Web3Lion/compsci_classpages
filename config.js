@@ -115,7 +115,7 @@ window.COURSE_CONFIG = {
     resourceCards: [
       { title: "RESOURCES", items: [
         { name: "Code.org",     desc: "CS Principles curriculum & labs",             url: "https://studio.code.org",   icon: "code" },
-        { name: "Codecademy",   desc: "Interactive coding courses & practice",       url: "https://www.codecademy.com", icon: "code" },
+        { name: "Codecademy (Python)", desc: "Learn Python 3 · interactive lessons", url: "https://try.codecademy.com/learn-python-3", icon: "code" },
         { name: "W3Schools Python Tutorial", desc: "Python syntax & reference",      url: "https://www.w3schools.com/python/", icon: "code" }
       ]},
       { title: "CONTENT RESOURCES", items: [
